@@ -4,6 +4,8 @@ Common Harness is a business-agnostic, source-deliverable Agent runtime. It wrap
 
 This wiki is written for **developers and integrators**. It explains how the runtime is assembled, where each responsibility lives in the code, and how to extend it without breaking its boundaries.
 
+It describes **v1.1**, which adds the plugin system and the command system on top of the v1.0 runtime.
+
 > The `docs/` directory remains the canonical design source and is written in Chinese. This wiki is an English synthesis for developers; when a design detail matters, follow the link to the original document.
 
 ## Start Here
@@ -16,6 +18,8 @@ This wiki is written for **developers and integrators**. It explains how the run
 | Work on context, compaction, or token pressure | [[Context-Engineering]] |
 | Understand sessions, checkpoints, memory, and workspaces | [[Sessions-Memory-and-Workspace]] |
 | Add tools or connect MCP servers | [[Tools-and-MCP]] |
+| Install, build, or host a plugin | [[Plugin-System]] |
+| Use or extend slash commands | [[Command-System]] |
 | Understand sandbox execution and hot-swap | [[Sandbox]] |
 | Write subagents or use the agent team | [[Subagents-and-Agent-Team]] |
 | Work on scheduling or task flows | [[Scheduling-and-Task-Flows]] |
@@ -36,15 +40,17 @@ HTTP / SSE
    ▼
 FastAPI (src/api)
    │  AgentLoader: one cached graph per user
+   │  Commands (src/commands): catalog + per-turn binding
    ▼
 DeepAgents graph (src/agent/main_agent.py)
    ├─ middleware: context, limits, trajectory, memory, verification
-   ├─ tools: built-in + MCP + skills + scheduler + task flows
+   ├─ tools: built-in + MCP + skills + scheduler + task flows + plugins
    └─ subagents: sync YAML + async Agent Protocol
    │
    ├─ CompositeBackend ──► project workspace / sandbox / Store memory
    ├─ PostgreSQL ─────────► checkpoints + long-term memory
    ├─ OpenSandbox ────────► isolated command execution
+   ├─ Plugin bus ─────────► plugin subprocesses / HTTP plugins
    └─ Agent Protocol ─────► asynchronous subagent runs
 ```
 
@@ -53,6 +59,7 @@ Three invariants to keep in mind:
 1. **The API layer never builds a graph directly.** It asks `AgentLoader` for the graph cached for a `user_id`.
 2. **The agent layer never connects to a database directly.** Reads and writes go through a backend; `CompositeBackend` routes `/memories/`, `/artifacts/`, and normal paths.
 3. **Files persist; commands execute.** Project files are written through file tools, while every command, script, and build runs in the sandbox.
+4. **Extensions never enter the kernel.** Skills, MCP servers, plugins, and subagents are loaded as peripherals; a broken one degrades its own capability, not the chat path.
 
 ## Wiki Conventions
 
@@ -74,3 +81,6 @@ Three invariants to keep in mind:
 | Scheduling (tier / plan / checkpoint) | Partial; HTN method layer not implemented |
 | Verification and evolution control plane | Partial; external tracing not wired |
 | RAG adapter | Available |
+| Plugin system (install, lifecycle, marketplace) | Available; project-level plugins are stateless one-shots |
+| Slash commands and per-turn binding | Available |
+| C# plugin SDK | Documented only; not implemented in the runtime |
